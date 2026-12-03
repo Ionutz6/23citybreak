@@ -29,8 +29,18 @@
     const [id, guide] = entry;
     const city = ALL_EUROPE_CITIES.find(c => c.id === id);
     if (!city) return null;
-    return {id, guide, name: slug === 'pisa-florenta' ? 'Pisa și Florența' : slug === 'koln-bonn' ? 'Köln' : city.name, image: extraImages.get(slug) || `ilustratii-quiz/800/ilustratie-${String(i+1).padStart(3,'0')}.webp`};
+    // Imaginea pe poziție (ilustratii-quiz/) există doar pentru primele 53; restul orașelor (ex. Lille) au nevoie de ilustratia lor din ilustratii-orase/.
+    const sources = [...new Set([extraImages.get(slug), `ilustratii-quiz/800/ilustratie-${String(i+1).padStart(3,'0')}.webp`, ...candidates(id, guide)].filter(Boolean))];
+    return {id, guide, name: slug === 'pisa-florenta' ? 'Pisa și Florența' : slug === 'koln-bonn' ? 'Köln' : city.name, image: sources[0], sources, verified: extraImages.has(slug) && !!extraImages.get(slug)};
   }).filter(Boolean);
+  // Verifică (o singură dată) ce sursă se încarcă; dacă niciuna, întrebarea e marcată ca stricată și nu mai e folosită.
+  const ensureImage = async q => {
+    if (q.verified) return true;
+    if (q.broken) return false;
+    const src = await firstExisting(q.sources);
+    if (src) { q.image = src; q.verified = true; return true; }
+    q.broken = true; return false;
+  };
   const section = document.getElementById('city-quiz');
   if (questions.length < 10) return;
   section.hidden = false;
@@ -60,7 +70,9 @@
 
   function showStart() {
     card.classList.remove('is-result');
-    image.src = shuffle(questions)[0].image;
+    const showcase = shuffle(questions.filter(q => !q.broken)).find(q => q.verified) || shuffle(questions.filter(q => !q.broken))[0];
+    image.onload = null; image.onerror = () => { image.onerror = null; showcase.broken = true; const alt = questions.find(q => q.verified && !q.broken); if (alt) image.src = alt.image; };
+    image.src = showcase.image;
     image.alt = 'Ilustrație a unei destinații europene de ghicit';
     const best = readBest();
     const kicker = el('span', 'field-kicker', 'MICUL QUIZ DE WEEKEND');
@@ -73,11 +85,27 @@
     const actions = el('div', 'quiz-actions'); actions.append(start); content.append(actions);
   }
 
-  function startGame() {
-    const picked = shuffle(questions).slice(0, ROUNDS);
-    game = {rounds: picked, index: 0, score: 0, correct: 0, results: []};
-    picked.forEach(q => { const img = new Image(); img.src = q.image; });
-    renderRound();
+  // Alege ROUNDS întrebări a căror imagine chiar se încarcă; cele fără imagine sunt înlocuite cu alte orașe (rezerve).
+  async function pickQuestions() {
+    const pool = shuffle(questions.filter(q => !q.broken)), picked = [];
+    while (picked.length < ROUNDS && pool.length) {
+      const batch = pool.splice(0, ROUNDS - picked.length);
+      const oks = await Promise.all(batch.map(ensureImage));
+      batch.forEach((q, i) => { if (oks[i]) picked.push(q); });
+    }
+    return {picked, spares: pool};
+  }
+
+  let starting = false;
+  async function startGame() {
+    if (starting) return; starting = true;
+    const btn = content.querySelector('.quiz-start, .quiz-primary'); if (btn) btn.disabled = true;
+    try {
+      const {picked, spares} = await pickQuestions();
+      if (picked.length < ROUNDS) { picked.length = 0; showStart(); return; }
+      game = {rounds: picked, spares, index: 0, score: 0, correct: 0, results: []};
+      renderRound();
+    } finally { starting = false; if (btn) btn.disabled = false; }
   }
 
   function renderRound() {
@@ -130,7 +158,18 @@
     };
     const begin = () => { if (started || done) return; started = performance.now(); timerId = requestAnimationFrame(tick); };
     image.alt = `Ilustrația ${game.index + 1} din ${ROUNDS}: ce oraș este?`;
-    image.onload = begin; image.onerror = begin;
+    image.onload = begin;
+    image.onerror = () => {
+      // Imaginea nu s-a încărcat: nu pornim cronometrul, nu punem scor; schimbăm întrebarea cu alt oraș.
+      if (started || done) return; done = true; cancelAnimationFrame(timerId);
+      q.broken = true; q.verified = false;
+      const replaceWith = async () => {
+        let spare; while ((spare = game.spares.shift())) if (await ensureImage(spare)) break;
+        if (spare) { game.rounds[game.index] = spare; renderRound(); }
+        else { done = false; begin(); }
+      };
+      replaceWith();
+    };
     image.src = q.image;
     if (image.complete && image.naturalWidth) begin();
   }
