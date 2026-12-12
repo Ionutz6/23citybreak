@@ -47,7 +47,7 @@ export function validateReport(r: unknown, today: string): Report | null {
   for (const k of ["out", "back"]) if (typeof x[k] !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(x[k]) || Number.isNaN(Date.parse(x[k]))) return null;
   if (x.out <= today || x.out > addDays(today, 75)) return null;
   const nights = Math.round((Date.parse(x.back) - Date.parse(x.out)) / 864e5);
-  if (![4, 5, 6].includes(dow(x.out)) || nights < 2 || nights > 3) return null; // joi–sâmbătă dus, 2–3 nopți
+  if (dow(x.out) !== 5 || nights !== 2) return null; // doar vineri → duminică (conceptul site-ului)
   const price = Math.round(Number(x.price));
   if (!(price >= 25 && price <= 600)) return null;
   return { dest: x.dest, out: x.out, back: x.back, price, direct: x.direct === true };
@@ -60,8 +60,8 @@ export const plausible = (reported: number, cached: number | undefined) => cache
 export const monthsAhead = (today: string, days = 60): string[] => [...new Set(weekendPairs(today, days).map((w) => w.out.slice(0, 7)))];
 
 /**
- * Răspuns Travelpayouts pe LUNĂ (departure_at=AAAA-LL&return_at=AAAA-LL) → cel mai mic preț pentru fiecare weekend (dus joi–sâmbătă,
- * 2–3 nopți, în următoarele 75 de zile). Cererile pe zi exacte întorc aproape mereu gol: cache-ul are puține perechi de date.
+ * Răspuns Travelpayouts pe LUNĂ (departure_at=AAAA-LL&return_at=AAAA-LL) → cel mai mic preț pentru fiecare weekend (dus vineri, întors
+ * duminică, în următoarele 75 de zile). Cererile pe zi exacte întorc aproape mereu gol: cache-ul are puține perechi de date.
  */
 export function weekendTrips(body: unknown, today: string): Map<string, { out: string; back: string; price: number; direct: boolean }> {
   // deno-lint-ignore no-explicit-any
@@ -70,9 +70,9 @@ export function weekendTrips(body: unknown, today: string): Map<string, { out: s
   for (const it of list) {
     const out = String(it?.departure_at ?? "").slice(0, 10), back = String(it?.return_at ?? "").slice(0, 10);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(out) || !/^\d{4}-\d{2}-\d{2}$/.test(back)) continue;
-    if (out <= today || out > addDays(today, 75) || ![4, 5, 6].includes(dow(out))) continue;
+    if (out <= today || out > addDays(today, 75) || dow(out) !== 5) continue; // doar vineri → duminică
     const nights = Math.round((Date.parse(back) - Date.parse(out)) / 864e5);
-    if (nights < 2 || nights > 3) continue;
+    if (nights !== 2) continue;
     const price = Math.round(Number(it?.price));
     if (!(price >= 15 && price <= 1500)) continue;
     const direct = Number(it?.transfers ?? 0) === 0 && Number(it?.return_transfers ?? 0) === 0;

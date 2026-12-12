@@ -27,17 +27,23 @@ test("validateReport: weekend, dată în interval, preț plauzibil", () => {
   assert.equal(validateReport({ ...ok, out: "2027-03-05", back: "2027-03-07" }, "2026-11-16"), null); // prea departe
   assert.equal(validateReport({ ...ok, dest: "rome" }, "2026-11-16"), null);
   assert.equal(validateReport({ ...ok, back: "2026-12-12" }, "2026-11-16"), null);
+  assert.equal(validateReport({ ...ok, out: "2026-12-03", back: "2026-12-06" }, "2026-11-16"), null); // joi
+  assert.equal(validateReport({ ...ok, out: "2026-12-05", back: "2026-12-07" }, "2026-11-16"), null); // sâmbătă
+  assert.equal(validateReport({ ...ok, back: "2026-12-07" }, "2026-11-16"), null); // 3 nopți
 });
 test("plausible: ×2 / ÷2 față de cache", () => {
   assert.ok(plausible(60, 80)); assert.ok(!plausible(20, 80)); assert.ok(!plausible(200, 80)); assert.ok(plausible(500, undefined));
 });
-test("weekendTrips: o lună de rezultate → cel mai mic preț pe weekend, doar dus joi–sâmbătă și 2–3 nopți", () => {
+test("weekendTrips: o lună de rezultate → cel mai mic preț pe weekend, doar vineri → duminică (2 nopți)", () => {
   const body = { data: [
     { departure_at: "2026-12-04T19:30:00+02:00", return_at: "2026-12-06T18:00:00+02:00", price: 80, transfers: 1 },
     { departure_at: "2026-12-04T07:30:00+02:00", return_at: "2026-12-06T21:00:00+02:00", price: 64.2, transfers: 0, return_transfers: 0 },
     { departure_at: "2026-12-02T07:30:00+02:00", return_at: "2026-12-04T21:00:00+02:00", price: 30, transfers: 0 },   // miercuri
     { departure_at: "2026-12-04T07:30:00+02:00", return_at: "2026-12-12T21:00:00+02:00", price: 40, transfers: 0 },  // 8 nopți
     { departure_at: "2026-12-11T07:30:00+02:00", return_at: "2026-12-13T21:00:00+02:00", price: 90, transfers: 0 },
+    { departure_at: "2026-12-03T07:30:00+02:00", return_at: "2026-12-06T21:00:00+02:00", price: 50, transfers: 0 },  // joi
+    { departure_at: "2026-12-05T07:30:00+02:00", return_at: "2026-12-07T21:00:00+02:00", price: 45, transfers: 0 },  // sâmbătă
+    { departure_at: "2026-12-04T07:30:00+02:00", return_at: "2026-12-07T21:00:00+02:00", price: 55, transfers: 0 },  // 3 nopți
   ] };
   const m = weekendTrips(body, "2026-11-16");
   assert.equal(m.size, 2);

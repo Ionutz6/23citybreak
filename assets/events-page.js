@@ -78,10 +78,10 @@
   await loadRoutePrices();
   const routePrice = e => {
     const list = RP.get(`City:${e.city_id}`); if (!list) return null;
-    const w = H.tripPlan(e), d = H.startDate(e);
+    const w = H.tripPlan(e);
+    // Doar prețul pentru exact aceleași date ca în linkul de cumpărare (altfel prețul nu s-ar regăsi la Kiwi/Skyscanner); fără potrivire → estimare „~”.
     const exact = list.filter(r => r.out === w.out && r.back === w.back);
-    const near = exact.length ? exact : list.filter(r => r.out <= d && r.back >= d);
-    return near.length ? near.reduce((a, b) => (b.eur < a.eur ? b : a)) : null;
+    return exact.length ? exact.reduce((a, b) => (b.eur < a.eur ? b : a)) : null;
   };
   const priceKey = e => { const p = priceState(e); return p.s === 'ok' ? p.eur : Infinity; }; // fără preț: la coadă
   const tripOf = e => { const w = H.tripPlan(e); return { origin, dest: `City:${e.city_id}`, out: w.out, back: w.back, arriveBy: w.arriveBy, departAfter: w.departAfter }; };

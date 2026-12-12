@@ -4,7 +4,7 @@ Prețurile din secțiunea „Cele mai ieftine zboruri” de pe Home (`assets/hom
 
 | Sursă | Cum ajunge în tabelă | Valabilitate pe Home |
 |---|---|---|
-| `travelpayouts` | `price-sync`, zilnic: Travelpayouts Data API (`aviasales/v3/prices_for_dates`), cel mai mic preț găsit de utilizatori în ultimele 48 h, vineri → duminică, următoarele 8 weekenduri, cele peste 150 de orașe cu ilustrație | 72 h |
+| `travelpayouts` | `price-sync`, zilnic: Travelpayouts Data API (`aviasales/v3/prices_for_dates`), cel mai mic preț găsit de utilizatori în ultimele 48 h, vineri → duminică (2 nopți; joi/sâmbătă și 3 nopți sunt ignorate), următoarele 8 weekenduri, cele peste 150 de orașe cu ilustrație | 72 h |
 | `visitor` | `price-report`: când cineva caută pe `zboruri.html`, browserul trimite prețurile găsite (validate) | 24 h |
 
 Pentru aceeași rută și dată, prețul `visitor` înlocuiește pe cel `travelpayouts`. Prețul din cache Travelpayouts poate diferi de Kiwi (de obicei cu câteva zeci de euro, uneori mai mult), de aceea Home arată „de la” și trimite la căutare.
